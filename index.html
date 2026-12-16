@@ -200,7 +200,7 @@
   ];
 
   function driveUrl(id) {
-    return "https://drive.usercontent.google.com/download?id=" + id + "&export=download&confirm=t";
+    return "src/adhan-" + id + ".mp3"; // same-origin copy on this site (no CORS)
   }
 
   function sha256Hex(buf) {
