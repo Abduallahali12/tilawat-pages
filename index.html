@@ -245,50 +245,64 @@
       var bytes = buf.byteLength;
       if (bytes !== it.size) throw new Error("الحجم " + bytes + " ≠ المتوقع " + it.size);
       return sha256Hex(buf).then(function (sha) {
-        setRow(i, "رفع…", "sha256 " + sha.slice(0, 16) + "…");
-        return post("mushaf.sectionMaterials.prepareUpload", {
-          sectionId: it.section,
-          title: it.title,
-          fileName: it.name,
-          mediaType: "audio/mpeg",
-          fileSize: bytes,
-          duration: it.dur,
-          materialId: it.id
-        }).then(function (res) {
-          if (res.status !== 200) throw new Error("prepareUpload HTTP " + res.status + " " + JSON.stringify(res.body).slice(0, 300));
+        setRow(i, "prepare…", "sha256 " + sha.slice(0, 16) + "…");
+        var prep = { sectionId: it.section, fileName: it.name, mediaType: "audio/mpeg", fileSize: bytes };
+        return post("mushaf.sectionMaterials.prepareUpload", prep).then(function (res) {
+          if (res.status !== 200) throw new Error("prepareUpload " + res.status + ": " + shortErr(res.body));
           var data = res.body.result.data;
           var t = data.json !== undefined ? data.json : data;
-          if (!t || !t.uploadUrl) throw new Error("مفيش uploadUrl في الرد: " + JSON.stringify(t).slice(0, 200));
-          return fetch(t.uploadUrl, {
-            method: "PUT",
-            headers: { "Content-Type": "audio/mpeg" },
-            body: buf
-          }).then(function (pr) {
-            if (pr.status < 200 || pr.status >= 300) throw new Error("PUT فشل: HTTP " + pr.status);
-            return post("mushaf.sectionMaterials.completeUpload", {
-              sectionId: it.section,
-              title: it.title,
-              fileName: it.name,
-              mediaType: "audio/mpeg",
-              fileSize: bytes,
-              duration: it.dur,
-              materialId: it.id,
-              storageKey: t.storageKey
+          if (!t || !t.uploadUrl) throw new Error("مفيش uploadUrl: " + JSON.stringify(t).slice(0, 160));
+          setRow(i, "PUT…", "");
+          return fetch(t.uploadUrl, { method: "PUT", headers: { "Content-Type": "audio/mpeg" }, body: buf })
+            .then(function (pr) {
+              if (pr.status < 200 || pr.status >= 300) throw new Error("PUT " + pr.status);
+              var full = { sectionId: it.section, fileName: it.name, mediaType: "audio/mpeg", fileSize: bytes,
+                           storageKey: t.storageKey, title: it.title, duration: it.dur, durationSeconds: it.dur };
+              return post("mushaf.sectionMaterials.completeUpload", full).then(function (cr) {
+                if (cr.status === 200) return { status: 200, body: cr.body };
+                var minimal = { sectionId: it.section, fileName: it.name, mediaType: "audio/mpeg", fileSize: bytes, storageKey: t.storageKey };
+                log("completeUpload " + cr.status + " → " + shortErr(cr.body) + " | إعادة بمحاولة مصغّرة");
+                return post("mushaf.sectionMaterials.completeUpload", minimal).then(function (cr2) {
+                  return { status: cr2.status, body: cr2.body };
+                });
+              });
+            }).then(function (cr) {
+              if (cr.status !== 200) throw new Error("completeUpload " + cr.status + ": " + shortErr(cr.body));
+              var cd = cr.body.result.data;
+              var c = cd.json !== undefined ? cd.json : cd;
+              setRow(i, "تم", "storageKey " + String(c && (c.url || c.storageKey) || "").slice(0, 50), true);
+              return { ok: true };
             });
-          }).then(function (cr) {
-            if (cr.status !== 200) throw new Error("completeUpload HTTP " + cr.status + " " + JSON.stringify(cr.body).slice(0, 300));
-            var cd = cr.body.result.data;
-            var c = cd.json !== undefined ? cd.json : cd;
-            var url = c && (c.url || c.storageKey || "");
-            setRow(i, "تم", String(url).slice(0, 60), true);
-            return { ok: true };
-          });
         });
       });
     }).catch(function (e) {
       setRow(i, "فشل", e.message, false);
       return { ok: false, error: e.message };
     });
+  }
+
+  function shortErr(body) {
+    try {
+      var m = body.error.json.message;
+      if (typeof m === "string") { try { var arr = JSON.parse(m); if (Array.isArray(arr)) return arr.map(function (e) { return (e.path || []).join(".") + ": " + (e.code || e.message); }).join(" · "); } catch (e) {} return m.slice(0, 200); }
+    } catch (e) {}
+    return JSON.stringify(body).slice(0, 200);
+  }
+
+  function verifySections() {
+    var secs = ["adhan-madinah", "adhan-makkah"];
+    var out = [];
+    return secs.reduce(function (p, sec) {
+      return p.then(function () {
+        return fetch(API + "/api/trpc/mushaf.sectionMaterials.listPublished?input=" + encodeURIComponent(JSON.stringify({ json: { sectionId: sec } })), { credentials: "include" })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            var items = (j.result && j.result.data && j.result.data.json) || [];
+            out.push(sec + ": " + items.length + " عنصر");
+            log(sec + " → " + items.length + " عنصر");
+          });
+      });
+    }, Promise.resolve()).then(function () { log("قايمة السيرفر بعد الرفع: " + out.join(" · ")); });
   }
 
   $("probeBtn").addEventListener("click", probe);
@@ -310,7 +324,10 @@
         return uploadOne(it, i).then(function (r) { done++; if (r.ok) ok++; log(it.name + " → " + (r.ok ? "تم" : "فشل: " + r.error)); });
       });
     });
-    chain.then(function () { log("خلص: " + ok + "/" + items.length); });
+    chain.then(function () {
+      log("خلص: " + ok + "/" + items.length);
+      return verifySections();
+    });
   });
 })();
 </script>
