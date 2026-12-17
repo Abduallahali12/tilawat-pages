@@ -57,6 +57,13 @@
 
 <section class="card hidden" id="panelCard">
   <h2 style="margin:0 0 10px;font-size:17px">الرفع <span class="pill" id="whoami">—</span></h2>
+  <div id="tokWrap" class="hidden" style="margin:10px 0;padding:10px;border:1px solid #d8e2ef;border-radius:10px;background:#f7fafd">
+    <label for="tok">جلسة المالك (لا تشاركها)</label>
+    <input id="tok" readonly dir="ltr" style="font-family:monospace;font-size:12px">
+    <div class="row" style="margin-top:8px">
+      <button type="button" class="ghost" id="copyTok">نسخ الجلسة</button>
+    </div>
+  </div>
 
   <div class="row">
     <div>
@@ -162,6 +169,8 @@
         $("loginCard").classList.add("hidden");
         $("panelCard").classList.remove("hidden");
         $("whoami").textContent = "الجلسة شغالة";
+        $("tokWrap").classList.remove("hidden");
+        $("tok").value = session;
         log("login ok");
       } else {
         var msg = (res.body && res.body.error && res.body.error.json && res.body.error.json.message) || ("HTTP " + res.status);
@@ -171,6 +180,12 @@
       $("p").value = "";
       $("loginMsg").innerHTML = '<span class="bad">تعذر الاتصال بالخادم.</span>';
     }).then(function () { $("loginBtn").disabled = false; });
+  });
+
+  $("copyTok").addEventListener("click", function () {
+    var el = $("tok"); el.removeAttribute("readonly"); el.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    el.setAttribute("readonly", "readonly");
   });
 
   $("clearBtn").addEventListener("click", function () {
