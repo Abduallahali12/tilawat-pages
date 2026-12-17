@@ -247,13 +247,14 @@
       return sha256Hex(buf).then(function (sha) {
         setRow(i, "prepare…", "sha256 " + sha.slice(0, 16) + "…");
         var prep = { sectionId: it.section, fileName: it.name, mediaType: "audio/mpeg", fileSize: bytes };
-        return post("mushaf.sectionMaterials.prepareUpload", prep).then(function (res) {
+        return post("mushaf.sectionMaterials.prepareUpload", prep).catch(function (e) { throw new Error("prepare-fetch: " + e.message); }).then(function (res) {
           if (res.status !== 200) throw new Error("prepareUpload " + res.status + ": " + shortErr(res.body));
           var data = res.body.result.data;
           var t = data.json !== undefined ? data.json : data;
           if (!t || !t.uploadUrl) throw new Error("مفيش uploadUrl: " + JSON.stringify(t).slice(0, 160));
           setRow(i, "PUT…", "");
           return fetch(t.uploadUrl, { method: "PUT", headers: { "Content-Type": "audio/mpeg" }, body: buf })
+            .catch(function (e) { throw new Error("PUT-fetch: " + e.message + " url=" + String(t.uploadUrl).slice(0, 60)); })
             .then(function (pr) {
               if (pr.status < 200 || pr.status >= 300) throw new Error("PUT " + pr.status);
               var full = { sectionId: it.section, fileName: it.name, mediaType: "audio/mpeg", fileSize: bytes,
