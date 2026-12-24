@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>العودة إلى تطبيق تلاوات</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+         font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; background:#0b1a2b; color:#f4f7fb; }
+  .card { max-width:420px; padding:32px 24px; text-align:center; }
+  h1 { font-size:22px; margin:0 0 12px; }
+  p { font-size:15px; line-height:1.7; margin:0 0 24px; color:#c7d4e4; }
+  a.btn { display:inline-block; padding:14px 28px; border-radius:12px; background:#1f7a4d; color:#fff;
+          text-decoration:none; font-size:17px; font-weight:600; }
+  small { display:block; margin-top:20px; color:#8fa3ba; font-size:13px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>تم تسجيل الدخول إلى جوجل</h1>
+  <p>اضغط الزر للرجوع إلى تطبيق تلاوات وإكمال الدخول.</p>
+  <a class="btn" id="go" href="tilawat://oauthredirect">الرجوع إلى التطبيق</a>
+  <small>لو لم يرجع التطبيق تلقائيًا، اضغط الزر أعلاه.</small>
+</div>
+<script>
+(function () {
+  var suffix = location.hash || location.search || "";
+  var target = "tilawat://oauthredirect" + suffix;
+  var btn = document.getElementById("go");
+  btn.setAttribute("href", target);
+  btn.addEventListener("click", function (ev) {
+    ev.preventDefault();
+    location.href = target;
+  });
+  setTimeout(function () {
+    try { location.href = target; } catch (e) {}
+  }, 400);
+})();
+</script>
+</body>
+</html>
